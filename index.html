@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Llama playground</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;
+  --bg:#000;--panel:#000;--ink:#e8e8e8;
+  --mute:#7a7a7a;--line:#262626;--acc:#ffffff;--acc-ink:#000;--err:#ff5a5f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;height:100vh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font:600 18px/1 Inter,sans-serif;margin:0;letter-spacing:-.01em}
+header h1 span{color:var(--acc)}
+header .grow{flex:1}
+a{color:var(--acc)}
+.wrap{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 330px;min-height:0}
+main{display:flex;flex-direction:column;min-height:0;padding:14px 18px;gap:10px}
+#ed{flex:1;width:100%;resize:none;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);
+  font:18px/1.65 "Source Serif 4",Georgia,serif;padding:22px 26px;outline:none}
+#ed:focus{border-color:#555}
+#ed::selection{background:#444}
+#ed[readonly]{caret-color:transparent}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button,select,input[type=text],input[type=password],input[type=number],textarea.small{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px}
+button{padding:8px 14px;cursor:pointer;font-weight:500}
+button:hover{border-color:var(--acc)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+button.go{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);font-weight:600}
+button.stop{background:#000;color:var(--ink);border-color:#555}
+button:hover{border-color:#777}
+header h1 span{color:var(--mute)}
+a{color:var(--ink)}
+button:disabled{opacity:.45;cursor:default}
+kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;background:var(--panel)}
+#status{font-size:13px;color:var(--mute);margin-left:auto}
+#status.err{color:var(--err)}
+#status.busy::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--acc);margin-right:6px;animation:p 1s infinite}
+@keyframes p{50%{opacity:.2}}
+aside{border-left:1px solid var(--line);overflow-y:auto;padding:14px 18px 30px;background:var(--panel)}
+aside h2{font:600 13px/1 Inter,sans-serif;margin:20px 0 10px;color:var(--mute)}
+aside h2:first-child{margin-top:4px}
+label.f{display:block;font-size:13px;margin:0 0 4px;font-weight:500}
+.field{margin-bottom:12px}
+.field input[type=text],.field input[type=password],.field select,textarea.small{width:100%;padding:7px 9px;font-size:14px}
+textarea.small{resize:vertical;min-height:54px;font:13px ui-monospace,monospace}
+.sl{margin-bottom:14px}
+.sl .top{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:500}
+.sl input[type=number]{width:72px;padding:2px 6px;font-size:13px;text-align:right}
+.sl input[type=range]{width:100%;accent-color:var(--acc);margin:4px 0 0}
+.sl small,.hint{display:block;font-size:12px;color:var(--mute);line-height:1.35}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pill{font-size:12px;padding:5px 10px;border-radius:99px}
+.stats{font-size:13px;color:var(--mute);display:grid;gap:2px}
+.stats b{color:var(--ink);font-weight:600}
+.chk{display:flex;gap:8px;align-items:center;font-size:13px;margin:6px 0}
+.chk input{accent-color:var(--acc);width:16px;height:16px}
+@media(max-width:860px){body{height:auto}.wrap{grid-template-columns:1fr}#ed{min-height:60vh}aside{border-left:0;border-top:1px solid var(--line)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>llama <span>playground</span></h1>
+  <div class="grow"></div>
+  <a href="https://openrouter.ai/settings/credits" target="_blank" rel="noopener">Add credits</a>
+  <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener">Get API key</a>
+</header>
+
+<div class="wrap">
+<main>
+  <textarea id="ed" spellcheck="false" placeholder="Start a document and press Tab. The model keeps writing from wherever your cursor is.&#10;&#10;Try: the first lines of a diary entry, a forum post, a transcript, a strange Wikipedia article…"></textarea>
+  <div class="bar">
+    <button id="go" class="go" title="Tab or Ctrl/Cmd+Enter">Continue <kbd>Tab</kbd></button>
+    <button id="stop" class="stop" disabled title="Esc">Pause <kbd>Esc</kbd></button>
+    <button id="undo" disabled title="Remove the last generation">Undo gen</button>
+    <button id="retry" disabled title="Undo the last generation and try again">Retry</button>
+    <select id="starter" aria-label="Starter prompts" style="padding:8px 10px">
+      <option value="">Starters…</option>
+    </select>
+    <button id="copy">Copy</button>
+    <button id="dl">Save .txt</button>
+    <span id="status">Ready</span>
+  </div>
+</main>
+
+<aside>
+  <h2>Connection</h2>
+  <div class="field">
+    <label class="f" for="key">OpenRouter API key</label>
+    <input id="key" type="password" placeholder="sk-or-…" autocomplete="off">
+    <label class="chk"><input id="rememberKey" type="checkbox"> Remember key in this browser</label>
+  </div>
+  <div class="field">
+    <label class="f" for="model">Model</label>
+    <input id="model" type="text" list="models" value="meta-llama/llama-3.1-405b">
+    <datalist id="models">
+      <option value="meta-llama/llama-3.1-405b">Llama 3.1 405B (base)</option>
+    </datalist>
+    <span class="hint">Any OpenRouter model ID works. Base models give the GPT-3 feel.</span>
+  </div>
+  <div class="row">
+    <button id="bal" class="pill">Check balance</button>
+    <a class="pill" href="https://openrouter.ai/settings/credits" target="_blank" rel="noopener">Top up →</a>
+  </div>
+  <div class="stats" style="margin-top:10px">
+    <span>Balance: <b id="balv">–</b></span>
+    <span>This session: <b id="tok">0</b> tokens · <b id="cost">$0.0000</b></span>
+  </div>
+
+  <h2>Sampling</h2>
+  <div class="row" style="margin-bottom:12px">
+    <button class="pill" data-preset="tight">Coherent</button>
+    <button class="pill" data-preset="natural">Natural</button>
+    <button class="pill" data-preset="dream">Dreamy</button>
+    <button class="pill" data-preset="unhinged">Unhinged</button>
+  </div>
+  <div id="sliders"></div>
+
+  <h2>Flow</h2>
+  <div class="field">
+    <label class="f" for="stops">Stop sequences (one per line, \n = newline)</label>
+    <textarea id="stops" class="small" placeholder="\n\n\n"></textarea>
+  </div>
+  <label class="chk"><input id="endless" type="checkbox"> Keep going until paused</label>
+  <div class="sl" style="margin-top:6px">
+    <div class="top"><span>Max runs in a row</span><input id="maxruns" type="number" min="1" max="50" value="8"></div>
+    <small>Safety cap for "keep going" so it can't drain credits.</small>
+  </div>
+  <div class="field">
+    <label class="f" for="seed">Seed (optional)</label>
+    <input id="seed" type="text" inputmode="numeric" placeholder="random">
+  </div>
+
+  <h2>Keys</h2>
+  <div class="hint">
+    <kbd>Tab</kbd> or <kbd>Ctrl</kbd>+<kbd>Enter</kbd> continue from cursor<br>
+    <kbd>Esc</kbd> pause<br>
+    Click anywhere in the text and press Tab to insert there. Text after the cursor stays put but isn't sent to the model.
+  </div>
+</aside>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const URL_C = "https://openrouter.ai/api/v1/completions";
+const URL_B = "https://openrouter.ai/api/v1/credits";
+const ed = $("ed");
+
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem("llamapg:"+k); return v===null?d:JSON.parse(v); }catch{ return d; } },
+  set(k, v){ try{ localStorage.setItem("llamapg:"+k, JSON.stringify(v)); }catch{} },
+  del(k){ try{ localStorage.removeItem("llamapg:"+k); }catch{} }
+};
+
+// [id, label, min, max, step, default, hint, offValue]
+const PARAMS = [
+  ["temperature","Temperature",0,2,0.01,1.0,"Randomness. 0.7 steady · 1.0 natural · 1.3+ gets weird."],
+  ["top_p","Top P",0.05,1,0.01,1.0,"Only sample from the top P of probability mass. 1 = off."],
+  ["top_k","Top K",0,200,1,0,"Only sample from the K likeliest tokens. 0 = off."],
+  ["min_p","Min P",0,0.5,0.01,0,"Drop tokens less than P × the top token's chance. 0 = off. 0.05 tames high temps."],
+  ["max_tokens","Tokens per run",16,2048,16,250,"How much it writes each time you press Tab."],
+  ["repetition_penalty","Repetition penalty",0.8,1.5,0.01,1.0,"Above 1 discourages loops. 1 = off."],
+  ["frequency_penalty","Frequency penalty",-2,2,0.05,0,"Penalize tokens by how often they've appeared."],
+  ["presence_penalty","Presence penalty",-2,2,0.05,0,"Penalize any token that has appeared at all; nudges toward new topics."]
+];
+const PRESETS = {
+  tight:   {temperature:0.7, top_p:0.95, top_k:0, min_p:0, repetition_penalty:1.05},
+  natural: {temperature:1.0, top_p:1, top_k:0, min_p:0, repetition_penalty:1.0},
+  dream:   {temperature:1.15, top_p:1, top_k:0, min_p:0.03, repetition_penalty:1.05},
+  unhinged:{temperature:1.45, top_p:1, top_k:0, min_p:0.02, repetition_penalty:1.0}
+};
+const STARTERS = [
+  ["Diary entry","March 14\n\nDear diary,\n\nSomething strange happened at the laundromat today."],
+  ["Forum thread","r/Paranormal · Posted by u/quiet_basement_42\n\nMy grandfather left me a key and a note that just says \"don't open the blue door\". I found the blue door.\n\n"],
+  ["Interview transcript","TRANSCRIPT — Oral history project, tape 7\n\nINTERVIEWER: So tell me what the town was like before the mill closed.\n\nSUBJECT:"],
+  ["Weird encyclopedia","The Hollow Orchestra\n\nFrom Wikipedia, the free encyclopedia\n\nThe Hollow Orchestra was an itinerant musical collective active in central Europe between 1891 and 1903, notable for"],
+  ["1998 homepage","~*~ Welcome to Dave's Home Page ~*~\n\nYou are visitor #00413!\n\nHi! My name is Dave and this is my page on the World Wide Web. Here you can find"],
+  ["Stream of consciousness","I keep thinking about the color of the hallway in the house I grew up in, which was not quite yellow and not quite"],
+  ["Poem","Untitled (found in a notebook, undated)\n\n"]
+];
+
+// ---- sliders
+const sw = $("sliders");
+sw.innerHTML = PARAMS.map(([id,label,min,max,step,def,hint]) =>
+  `<div class="sl"><div class="top"><label for="r_${id}">${label}</label>
+   <input type="number" id="n_${id}" min="${min}" max="${max}" step="${step}" aria-label="${label} value"></div>
+   <input type="range" id="r_${id}" min="${min}" max="${max}" step="${step}">
+   <small>${hint}</small></div>`).join("");
+const saved = store.get("params", {});
+function setP(id, v){ $("r_"+id).value = v; $("n_"+id).value = v; }
+PARAMS.forEach(([id,,,,,def]) => {
+  setP(id, saved[id] ?? def);
+  $("r_"+id).addEventListener("input", e => { $("n_"+id).value = e.target.value; saveParams(); });
+  $("n_"+id).addEventListener("change", e => { $("r_"+id).value = e.target.value; saveParams(); });
+});
+function params(){ const o={}; PARAMS.forEach(([id]) => o[id]=parseFloat($("n_"+id).value)); return o; }
+function saveParams(){ store.set("params", params()); }
+document.querySelectorAll("[data-preset]").forEach(b => b.addEventListener("click", () => {
+  const p = PRESETS[b.dataset.preset]; Object.entries(p).forEach(([k,v]) => setP(k,v)); saveParams();
+  status("Preset: " + b.textContent);
+}));
+
+// ---- starters
+$("starter").innerHTML += STARTERS.map(([n],i) => `<option value="${i}">${n}</option>`).join("");
+$("starter").addEventListener("change", e => {
+  if(e.target.value==="") return;
+  pushHist(); ed.value = STARTERS[+e.target.value][1];
+  e.target.value = ""; ed.focus(); ed.setSelectionRange(ed.value.length, ed.value.length);
+  ed.scrollTop = ed.scrollHeight; saveDoc(); updButtons();
+});
+
+// ---- persistence
+ed.value = store.get("doc", "");
+$("model").value = store.get("model", $("model").value);
+$("stops").value = store.get("stops", "");
+$("endless").checked = store.get("endless", false);
+$("maxruns").value = store.get("maxruns", 8);
+$("seed").value = store.get("seed", "");
+const rk = store.get("rememberKey", false);
+$("rememberKey").checked = rk;
+if(rk) $("key").value = store.get("key", "");
+let saveT; function saveDoc(){ clearTimeout(saveT); saveT = setTimeout(() => store.set("doc", ed.value), 300); }
+ed.addEventListener("input", saveDoc);
+["model","stops","seed"].forEach(id => $(id).addEventListener("change", e => store.set(id, e.target.value)));
+$("endless").addEventListener("change", e => store.set("endless", e.target.checked));
+$("maxruns").addEventListener("change", e => store.set("maxruns", e.target.value));
+$("rememberKey").addEventListener("change", e => {
+  store.set("rememberKey", e.target.checked);
+  if(e.target.checked) store.set("key", $("key").value.trim()); else store.del("key");
+});
+$("key").addEventListener("change", () => { if($("rememberKey").checked) store.set("key", $("key").value.trim()); });
+
+// ---- status / stats
+function status(msg, cls=""){ const s=$("status"); s.textContent = msg; s.className = cls; }
+let sessTok = 0, sessCost = 0;
+function addUsage(u){
+  sessTok += (u.total_tokens || ((u.prompt_tokens||0)+(u.completion_tokens||0)));
+  if(typeof u.cost === "number") sessCost += u.cost;
+  $("tok").textContent = sessTok.toLocaleString();
+  $("cost").textContent = "$" + sessCost.toFixed(4);
+}
+
+// ---- history
+const hist = [];
+function pushHist(){ hist.push({v: ed.value, c: ed.selectionEnd}); if(hist.length>60) hist.shift(); }
+function undo(){
+  const h = hist.pop(); if(!h) return;
+  ed.value = h.v; ed.focus(); ed.setSelectionRange(h.c, h.c); saveDoc(); updButtons(); status("Undid last generation");
+}
+
+// ---- generation
+let ctrl = null, runs = 0, userStopped = false;
+function busy(on){
+  $("go").disabled = on; $("stop").disabled = !on; ed.readOnly = on;
+  updButtons();
+}
+function updButtons(){ const b = !!ctrl; $("undo").disabled = b || !hist.length; $("retry").disabled = b || !hist.length; }
+function parseStops(){
+  return $("stops").value.split("\n").filter(s => s.length)
+    .map(s => s.replace(/\\n/g,"\n").replace(/\\t/g,"\t")).slice(0,4);
+}
+
+async function generate(fresh=true){
+  if(ctrl) return;
+  if(fresh){ runs = 0; userStopped = false; }
+  const key = $("key").value.trim();
+  if(!key){ status("Paste your OpenRouter API key first →", "err"); $("key").focus(); return; }
+  const cur = ed.selectionEnd;
+  const before = ed.value.slice(0, cur), after = ed.value.slice(cur);
+  if(!before.trim()){ status("Write a few words first", "err"); return; }
+
+  pushHist();
+  const job = ctrl = { aborted: false, reader: null,
+    abort(){ this.aborted = true; if(this.reader) this.reader.cancel().catch(() => {}); } };
+  const abortErr = () => { const e = new Error("aborted"); e.name = "AbortError"; return e; };
+  busy(true); runs++;
+  status($("endless").checked ? `Writing… (run ${runs})` : "Writing…", "busy");
+
+  const p = params();
+  const body = { model: $("model").value.trim(), prompt: before, stream: true, usage: {include: true},
+    temperature: p.temperature, max_tokens: Math.round(p.max_tokens) };
+  if(p.top_p < 1) body.top_p = p.top_p;
+  if(p.top_k > 0) body.top_k = Math.round(p.top_k);
+  if(p.min_p > 0) body.min_p = p.min_p;
+  if(p.repetition_penalty !== 1) body.repetition_penalty = p.repetition_penalty;
+  if(p.frequency_penalty) body.frequency_penalty = p.frequency_penalty;
+  if(p.presence_penalty) body.presence_penalty = p.presence_penalty;
+  const stops = parseStops(); if(stops.length) body.stop = stops;
+  const seed = parseInt($("seed").value, 10); if(!isNaN(seed)) body.seed = seed;
+
+  let gen = "", failed = false, finish = null;
+  const atEnd = !after.length;
+  try{
+    const r = await fetch(URL_C, { method: "POST",
+      headers: { "Authorization": "Bearer " + key, "Content-Type": "application/json", "X-Title": "Llama playground" },
+      body: JSON.stringify(body) });
+    if(!r.ok){
+      let msg = await r.text();
+      try{ msg = JSON.parse(msg).error.message; }catch{}
+      const e = new Error(msg); e.code = r.status; throw e;
+    }
+    if(job.aborted){ r.body?.cancel?.().catch(() => {}); throw abortErr(); }
+    // Some previews hand back a body that can't stream; fall back to reading it whole.
+    const reader = r.body && r.body.getReader ? (job.reader = r.body.getReader()) : null;
+    const dec = new TextDecoder();
+    let buf = "", whole = reader ? null : (await r.text()) + "\n";
+    for(;;){
+      if(reader){
+        const {done, value} = await reader.read();
+        if(done || job.aborted) break;
+        buf += dec.decode(value, {stream: true});
+      }else{
+        if(whole === null || job.aborted) break;
+        buf += whole; whole = null;
+      }
+      let i;
+      while((i = buf.indexOf("\n")) >= 0){
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i+1);
+        if(!line.startsWith("data:")) continue;
+        const d = line.slice(5).trim();
+        if(d === "[DONE]") continue;
+        let j; try{ j = JSON.parse(d); }catch{ continue; }
+        if(j.error){ const e = new Error(j.error.message || "Stream error"); e.code = j.error.code; throw e; }
+        const ch = j.choices && j.choices[0];
+        const t = ch ? (ch.text ?? ch.delta?.content ?? "") : "";
+        if(ch && ch.finish_reason) finish = ch.finish_reason;
+        if(t){
+          gen += t;
+          ed.value = before + gen + after;
+          const c = before.length + gen.length;
+          ed.setSelectionRange(c, c);
+          if(atEnd) ed.scrollTop = ed.scrollHeight;
+        }
+        if(j.usage) addUsage(j.usage);
+      }
+      if(job.aborted) break;
+    }
+    if(job.aborted) throw abortErr();
+    if(!gen) hist.pop();
+    status(gen ? `Wrote ${gen.length} chars${finish==="stop"?" (hit stop)":""}` : "Model returned nothing — try again or raise temperature");
+  }catch(e){
+    if(e.name === "AbortError"){ status(gen ? "Paused. Edit freely, then Tab to continue." : "Paused"); if(!gen) hist.pop(); }
+    else{
+      failed = true; if(!gen) hist.pop();
+      let m = e.message || String(e);
+      if(e.code === 401) m = "Key rejected (401). Check your API key.";
+      else if(e.code === 402) m = "Out of credits (402). Use 'Top up' to add more.";
+      else if(e.code === 429) m = "Rate limited (429). Wait a moment.";
+      else if(e instanceof TypeError) m = "Network error. Open this file in a normal browser tab (not a preview) and check your connection.";
+      status(m, "err");
+    }
+  }finally{
+    ctrl = null; busy(false);
+    ed.focus(); const c = before.length + gen.length; ed.setSelectionRange(c, c);
+    saveDoc();
+    const cap = Math.max(1, parseInt($("maxruns").value,10) || 8);
+    if($("endless").checked && !userStopped && !failed && gen && finish !== "stop" && runs < cap)
+      setTimeout(() => generate(false), 60);
+    else if($("endless").checked && runs >= cap && !userStopped && !failed) status(`Stopped after ${runs} runs (cap). Tab to keep going.`);
+  }
+}
+function stop(){ userStopped = true; if(ctrl) ctrl.abort(); }
+
+$("go").addEventListener("click", () => { ed.focus(); generate(); });
+$("stop").addEventListener("click", stop);
+$("undo").addEventListener("click", undo);
+$("retry").addEventListener("click", () => { if(!hist.length) return; undo(); generate(); });
+ed.addEventListener("keydown", e => {
+  if(e.key === "Tab" && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey){ e.preventDefault(); generate(); }
+  else if(e.key === "Enter" && (e.ctrlKey || e.metaKey)){ e.preventDefault(); generate(); }
+});
+document.addEventListener("keydown", e => { if(e.key === "Escape" && ctrl){ e.preventDefault(); stop(); } });
+
+// ---- balance
+$("bal").addEventListener("click", async () => {
+  const key = $("key").value.trim();
+  if(!key){ status("Paste your API key first", "err"); $("key").focus(); return; }
+  $("balv").textContent = "…";
+  try{
+    const r = await fetch(URL_B, { headers: { "Authorization": "Bearer " + key } });
+    if(!r.ok) throw new Error(r.status);
+    const d = (await r.json()).data;
+    $("balv").textContent = "$" + (d.total_credits - d.total_usage).toFixed(2) + " left";
+  }catch(e){
+    $("balv").textContent = "couldn't load";
+    status("Balance check needs a regular API key (some keys can't read credits).", "err");
+  }
+});
+
+// ---- copy / save
+$("copy").addEventListener("click", async () => {
+  try{ await navigator.clipboard.writeText(ed.value); status("Copied"); }
+  catch{ ed.select(); status("Select-all done — press Ctrl/Cmd+C"); }
+});
+$("dl").addEventListener("click", () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([ed.value], {type: "text/plain"}));
+  a.download = "llama-" + new Date().toLocaleDateString("en-CA") + ".txt";
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+
+updButtons();
+if(ed.value){ ed.focus(); ed.setSelectionRange(ed.value.length, ed.value.length); ed.scrollTop = ed.scrollHeight; }
+}
+</script>
+</body>
+</html>
